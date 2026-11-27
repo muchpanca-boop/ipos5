@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: iposdb
+      POSTGRES_USER: ipos
+      POSTGRES_PASSWORD: ipos_local_change_me
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./server/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ipos -d iposdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://ipos:ipos_local_change_me@db:5432/iposdb
+      CLIENT_ORIGIN: http://localhost:5173
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["4000:4000"]
+volumes:
+  postgres_data:
