@@ -61,7 +61,11 @@ if(window.location.pathname==='/setup-admin')return <SetupAdmin/>;
 const[section,setSection]=useState('Utama'),[sub,setSub]=useState(''),[data,setData]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[customers,setCustomers]=useState([]),[suppliers,setSuppliers]=useState([]),[summary,setSummary]=useState({}),[q,setQ]=useState(''),[modal,setModal]=useState(false),[form,setForm]=useState({}),[edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[cart,setCart]=useState([]),[saleCustomer,setSaleCustomer]=useState(''),[warehouse,setWarehouse]=useState(''),[paid,setPaid]=useState(''),[discount,setDiscount]=useState(0),[tax,setTax]=useState(0),[barcode,setBarcode]=useState('');
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
 const loadBasics=async()=>{try{const [p,w,c,s,b]=await Promise.all([api('/products'),api('/warehouses'),api('/customers'),api('/suppliers'),api('/bootstrap')]);setProducts(p);setWarehouses(w);setCustomers(c);setSuppliers(s);setSummary(b);if(!warehouse&&w[0])setWarehouse(String(w[0].id));}catch(e){tell(e.message)}};
-useEffect(()=>{loadBasics()},[]);
+useEffect(()=>{
+  if(currentUser){
+    loadBasics();
+  }
+},[currentUser]);
 const key=useMemo(()=>({ 'Master Data':'products','Pembelian':'purchases','Penjualan':'sales','Persediaan':'stock','Akuntansi':'cash_entries','Laporan':'reports','Pengaturan':'settings'}[section]),[section]);
 const load=async()=>{try{let d=[];if(section==='Master Data')d=await api('/'+(sub||'products')+'?q='+encodeURIComponent(q));else if(section==='Persediaan')d=await api('/stock');else if(section==='Penjualan')d=await api('/sales');else if(section==='Pembelian')d=await api('/purchases');else if(section==='Akuntansi')d=await api('/cash_entries');else if(section==='Laporan')d=await api('/reports/summary');setData(d);}catch(e){tell(e.message)}};
 useEffect(()=>{if(section!=='Utama'&&section!=='Perakitan'&&section!=='Pengaturan')load();},[section,sub]);
