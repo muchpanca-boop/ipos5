@@ -54,13 +54,86 @@ useEffect(()=>{
     .finally(()=>setAuthChecked(true));
 },[]);
 const[section,setSection]=useState('Utama'),[sub,setSub]=useState(''),[data,setData]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[customers,setCustomers]=useState([]),[suppliers,setSuppliers]=useState([]),[summary,setSummary]=useState({}),[q,setQ]=useState(''),[modal,setModal]=useState(false),[form,setForm]=useState({}),[edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[cart,setCart]=useState([]),[saleCustomer,setSaleCustomer]=useState(''),[warehouse,setWarehouse]=useState(''),[paid,setPaid]=useState(''),[discount,setDiscount]=useState(0),[tax,setTax]=useState(0),[barcode,setBarcode]=useState('');
+  
+const [users,setUsers]=useState([]);
+const [userForm,setUserForm]=useState({username:'',password:''});
+const [userBusy,setUserBusy]=useState(false);
+
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
+  
+const loadUsers=async()=>{
+  try{
+    const result=await api('/users');
+    setUsers(result);
+  }catch(e){
+    tell(e.message);
+  }
+};
+
+const createCashier=async()=>{
+  if(!userForm.username||!userForm.password){
+    return tell('Username dan password wajib diisi');
+  }
+
+  try{
+    setUserBusy(true);
+    await api('/users',{
+      method:'POST',
+      body:JSON.stringify(userForm)
+    });
+    setUserForm({username:'',password:''});
+    await loadUsers();
+    tell('Akun Kasir berhasil dibuat');
+  }catch(e){
+    tell(e.message);
+  }finally{
+    setUserBusy(false);
+  }
+};
+
+const changeUserStatus=async(user)=>{
+  try{
+    await api('/users/'+user.id+'/status',{
+      method:'PATCH',
+      body:JSON.stringify({is_active:!user.is_active})
+    });
+    await loadUsers();
+    tell('Status pengguna berhasil diperbarui');
+  }catch(e){
+    tell(e.message);
+  }
+};
+
+const changeUserPassword=async(user)=>{
+  const password=prompt('Masukkan password baru (minimal 10 karakter):');
+  if(password===null)return;
+
+  try{
+    await api('/users/'+user.id+'/password',{
+      method:'PATCH',
+      body:JSON.stringify({password})
+    });
+    tell('Password berhasil diganti');
+  }catch(e){
+    tell(e.message);
+  }
+};
+
 const loadBasics=async()=>{try{const [p,w,c,s,b]=await Promise.all([api('/products'),api('/warehouses'),api('/customers'),api('/suppliers'),api('/bootstrap')]);setProducts(p);setWarehouses(w);setCustomers(c);setSuppliers(s);setSummary(b);if(!warehouse&&w[0])setWarehouse(String(w[0].id));}catch(e){tell(e.message)}};
 useEffect(()=>{
   if(currentUser){
     loadBasics();
   }
 },[currentUser]);
+  useEffect(()=>{
+  if(
+    currentUser?.role==='admin' &&
+    section==='Pengaturan' &&
+    sub==='Pengguna'
+  ){
+    loadUsers();
+  }
+},[currentUser,section,sub]);
 const key=useMemo(()=>({ 'Master Data':'products','Pembelian':'purchases','Penjualan':'sales','Persediaan':'stock','Akuntansi':'cash_entries','Laporan':'reports','Pengaturan':'settings'}[section]),[section]);
 const load=async()=>{try{let d=[];if(section==='Master Data')d=await api('/'+(sub||'products')+'?q='+encodeURIComponent(q));else if(section==='Persediaan')d=await api('/stock');else if(section==='Penjualan')d=await api('/sales');else if(section==='Pembelian')d=await api('/purchases');else if(section==='Akuntansi')d=await api('/cash_entries');else if(section==='Laporan')d=await api('/reports/summary');setData(d);}catch(e){tell(e.message)}};
 useEffect(()=>{if(section!=='Utama'&&section!=='Perakitan'&&section!=='Pengaturan')load();},[section,sub]);
