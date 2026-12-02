@@ -17,10 +17,13 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').sp
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin tidak diizinkan oleh CORS')); } }));
 app.use(express.json({limit:'1mb'}));
 registerAuthRoutes(app, pool, asyncRoute);
-registerTransactionRoutes(app, pool, asyncRoute);
-registerCashRoutes(app, pool, asyncRoute);
+const { requireAuth } = registerAuthRoutes(app, pool, asyncRoute);
 const tables = {products:{fields:['sku','barcode','name','category_id','unit_id','purchase_price','selling_price','min_stock','active'],search:['sku','barcode','name']},categories:{fields:['name'],search:['name']},units:{fields:['name','abbreviation'],search:['name','abbreviation']},warehouses:{fields:['name'],search:['name']},suppliers:{fields:['name','phone','address'],search:['name','phone']},customers:{fields:['name','phone','address'],search:['name','phone']},cash_entries:{fields:['entry_type','category','description','amount'],search:['category','description']}};
 app.get('/api/health', asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,database:'connected'});}));
+app.use('/api', requireAuth);
+
+registerTransactionRoutes(app, pool, asyncRoute);
+registerCashRoutes(app, pool, asyncRoute);
 app.get('/api/bootstrap', asyncRoute(async(req,res)=>{const q=await pool.query(`SELECT (SELECT count(*) FROM products)::int products,(SELECT count(*) FROM customers)::int customers,(SELECT count(*) FROM suppliers)::int suppliers,(SELECT count(*) FROM sales)::int sales,(SELECT COALESCE(sum(total),0) FROM sales WHERE created_at::date=CURRENT_DATE) today_sales,(SELECT COALESCE(sum(qty),0) FROM stock_balances) total_stock`);res.json(q.rows[0]);}));
 app.get('/api/:table', asyncRoute(async(req,res,next)=>{const t=tables[req.params.table]; if(!t)return next(); const term=(req.query.q||'').trim(); let sql=`SELECT * FROM ${req.params.table}`;let vals=[]; if(term){vals=[`%${term}%`];sql+=` WHERE `+t.search.map(f=>`CAST(${f} AS TEXT) ILIKE $1`).join(' OR ');} sql+=' ORDER BY id DESC LIMIT 500'; const r=await pool.query(sql,vals);res.json(r.rows);}));
 app.post('/api/:table', asyncRoute(async(req,res,next)=>{const name=req.params.table,t=tables[name];if(!t)return next();const keys=t.fields.filter(k=>req.body[k]!==undefined);if(!keys.length)return res.status(400).json({error:'Tidak ada data'});const vals=keys.map(k=>req.body[k]);const sql=`INSERT INTO ${name} (${keys.join(',')}) VALUES (${keys.map((_,i)=>`$${i+1}`).join(',')}) RETURNING *`;const r=await pool.query(sql,vals);res.status(201).json(r.rows[0]);}));
