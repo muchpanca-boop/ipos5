@@ -1,9 +1,23 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import SetupAdmin from './SetupAdmin.jsx';
+import Login from './Login.jsx';
 import{createRoot}from'react-dom/client';
 import{Home,Package,ShoppingCart,ShoppingBag,Wrench,Boxes,Calculator,ChartNoAxesCombined,Settings,Users,Truck,Barcode,Plus,Search,RefreshCw,Printer,Trash2,Save,Database,Wallet,FileText,ChevronDown,Menu,CheckCircle2,AlertTriangle}from'lucide-react';import './style.css';
 const API_BASE=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'');
-const api=async(path,opts={})=>{const r=await fetch(API_BASE+'/api'+path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||'Permintaan gagal');return d};
+const api=async(path,opts={})=>{
+  const token=sessionStorage.getItem('ipos_token');
+  const r=await fetch(API_BASE+'/api'+path,{
+    ...opts,
+    headers:{
+      'Content-Type':'application/json',
+      ...(token?{Authorization:`Bearer ${token}`}:{ }),
+      ...(opts.headers||{})
+    }
+  });
+  const d=await r.json();
+  if(!r.ok)throw Error(d.error||'Permintaan gagal');
+  return d;
+};
 const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n||0));
 const nav=[['Utama',Home],['Master Data',Package],['Pembelian',ShoppingBag],['Penjualan',ShoppingCart],['Perakitan',Wrench],['Persediaan',Boxes],['Akuntansi',Calculator],['Laporan',ChartNoAxesCombined],['Pengaturan',Settings]];
 const configs={products:{label:'Data Item',cols:[['sku','Kode Item'],['barcode','Barcode'],['name','Nama Item'],['purchase_price','Harga Beli'],['selling_price','Harga Jual'],['min_stock','Min. Stok']],fields:[['sku','Kode Item'],['barcode','Barcode'],['name','Nama Item'],['purchase_price','Harga Beli','number'],['selling_price','Harga Jual','number'],['min_stock','Stok Minimum','number']]},categories:{label:'Kategori',cols:[['name','Nama Kategori']],fields:[['name','Nama Kategori']]},units:{label:'Satuan',cols:[['name','Nama Satuan'],['abbreviation','Singkatan']],fields:[['name','Nama Satuan'],['abbreviation','Singkatan']]},suppliers:{label:'Supplier',cols:[['name','Nama Supplier'],['phone','Telepon'],['address','Alamat']],fields:[['name','Nama Supplier'],['phone','Telepon'],['address','Alamat']]},customers:{label:'Pelanggan',cols:[['name','Nama Pelanggan'],['phone','Telepon'],['address','Alamat']],fields:[['name','Nama Pelanggan'],['phone','Telepon'],['address','Alamat']]},warehouses:{label:'Dept/Gudang',cols:[['name','Nama Gudang']],fields:[['name','Nama Gudang']]},cash_entries:{label:'Kas & Bank',cols:[['entry_type','Jenis'],['category','Kategori'],['description','Keterangan'],['amount','Jumlah']],fields:[['entry_type','Jenis (Masuk/Keluar)'],['category','Kategori'],['description','Keterangan'],['amount','Jumlah','number']]}};
