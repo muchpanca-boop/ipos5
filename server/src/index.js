@@ -16,7 +16,6 @@ app.use(helmet());
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(x => x.trim()).filter(Boolean);
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin tidak diizinkan oleh CORS')); } }));
 app.use(express.json({limit:'1mb'}));
-registerAuthRoutes(app, pool, asyncRoute);
 const { requireAuth } = registerAuthRoutes(app, pool, asyncRoute);
 const tables = {products:{fields:['sku','barcode','name','category_id','unit_id','purchase_price','selling_price','min_stock','active'],search:['sku','barcode','name']},categories:{fields:['name'],search:['name']},units:{fields:['name','abbreviation'],search:['name','abbreviation']},warehouses:{fields:['name'],search:['name']},suppliers:{fields:['name','phone','address'],search:['name','phone']},customers:{fields:['name','phone','address'],search:['name','phone']},cash_entries:{fields:['entry_type','category','description','amount'],search:['category','description']}};
 app.get('/api/health', asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,database:'connected'});}));
