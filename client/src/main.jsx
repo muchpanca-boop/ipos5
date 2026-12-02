@@ -40,7 +40,22 @@ const handleLogout=async()=>{
   sessionStorage.removeItem('ipos_token');
   setCurrentUser(null);
 };
+useEffect(()=>{
+  const token=sessionStorage.getItem('ipos_token');
 
+  if(!token){
+    setAuthChecked(true);
+    return;
+  }
+
+  api('/auth/me')
+    .then(data=>setCurrentUser(data.user))
+    .catch(()=>{
+      sessionStorage.removeItem('ipos_token');
+      setCurrentUser(null);
+    })
+    .finally(()=>setAuthChecked(true));
+},[]);
 if(window.location.pathname==='/setup-admin')return <SetupAdmin/>;
 if(window.location.pathname==='/setup-admin')return <SetupAdmin/>;
 const[section,setSection]=useState('Utama'),[sub,setSub]=useState(''),[data,setData]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[customers,setCustomers]=useState([]),[suppliers,setSuppliers]=useState([]),[summary,setSummary]=useState({}),[q,setQ]=useState(''),[modal,setModal]=useState(false),[form,setForm]=useState({}),[edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[cart,setCart]=useState([]),[saleCustomer,setSaleCustomer]=useState(''),[warehouse,setWarehouse]=useState(''),[paid,setPaid]=useState(''),[discount,setDiscount]=useState(0),[tax,setTax]=useState(0),[barcode,setBarcode]=useState('');
