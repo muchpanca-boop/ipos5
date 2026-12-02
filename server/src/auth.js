@@ -209,6 +209,155 @@ export function registerAuthRoutes(app, pool, asyncRoute) {
     next();
   });
 
+  // Middleware khusus Admin
+  const requireAdmin = (req, res, next) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Akses hanya untuk Admin'
+      });
+    }
+    next();
+  };
+
+  // Melihat daftar pengguna
+  app.get('/api/users', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const result = await pool.query(`
+      SELECT id, username, role, is_active, created_at
+      FROM app_users
+      ORDER BY id ASC
+    `);
+
+    res.json(result.rows);
+  }));
+
+  // Membuat akun Kasir
+  app.post('/api/users', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({
+        error: 'Username dan password wajib diisi'
+      });
+    }
+
+    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+      return res.status(400).json({
+        error: 'Username harus 3-30 karakter'
+      });
+    }
+
+    if (password.length < 10) {
+      return res.status(400).json({
+        error: 'Password minimal 10 karakter'
+      });
+    }
+
+    const duplicate = await pool.query(
+      'SELECT id FROM app_users WHERE LOWER(username)=LOWER($1)',
+      [username]
+    );
+
+    if (duplicate.rowCount) {
+      return res.status(409).json({
+        error: 'Username sudah digunakan'
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = await pool.query(`
+      INSERT INTO app_users (username, password_hash, role)
+      VALUES ($1, $2, 'cashier')
+      RETURNING id, username, role, is_active, created_at
+    `, [username, passwordHash]);
+
+    res.status(201).json({
+      ok: true,
+      message: 'Akun Kasir berhasil dibuat',
+      user: result.rows[0]
+    });
+  }));
+
+  // Mengaktifkan atau menonaktifkan akun Kasir
+  app.patch('/api/users/:id/status', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const id = Number(req.params.id);
+    const { is_active } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0 || typeof is_active !== 'boolean') {
+      return res.status(400).json({
+        error: 'ID atau status tidak valid'
+      });
+    }
+
+    const result = await pool.query(`
+      UPDATE app_users
+      SET is_active = $1
+      WHERE id = $2 AND role = 'cashier'
+      RETURNING id, username, role, is_active
+    `, [is_active, id]);
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Akun Kasir tidak ditemukan'
+      });
+    }
+
+    if (!is_active) {
+      await pool.query(
+        'DELETE FROM app_sessions WHERE user_id=$1',
+        [id]
+      );
+    }
+
+    res.json({
+      ok: true,
+      user: result.rows[0]
+    });
+  }));
+
+  // Mengganti password Kasir
+  app.patch('/api/users/:id/password', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const id = Number(req.params.id);
+    const { password } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        error: 'ID pengguna tidak valid'
+      });
+    }
+
+    if (!password || password.length < 10) {
+      return res.status(400).json({
+        error: 'Password minimal 10 karakter'
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = await pool.query(`
+      UPDATE app_users
+      SET password_hash = $1
+      WHERE id = $2 AND role = 'cashier'
+      RETURNING id, username, role
+    `, [passwordHash, id]);
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Akun Kasir tidak ditemukan'
+      });
+    }
+
+    await pool.query(
+      'DELETE FROM app_sessions WHERE user_id=$1',
+      [id]
+    );
+
+    res.json({
+      ok: true,
+      message: 'Password Kasir berhasil diganti'
+    });
+  }));
+
   // Identitas pengguna yang sedang login
   app.get('/api/auth/me', requireAuth, (req, res) => {
     res.json({ user: req.user });
