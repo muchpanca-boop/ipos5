@@ -24,9 +24,6 @@ const configs={products:{label:'Data Item',cols:[['sku','Kode Item'],['barcode',
 function App(){
 const [currentUser,setCurrentUser]=useState(null);
 const [authChecked,setAuthChecked]=useState(false);
-  function App(){
-const [currentUser,setCurrentUser]=useState(null);
-const [authChecked,setAuthChecked]=useState(false);
 
 const handleLogin=(data)=>{
   sessionStorage.setItem('ipos_token',data.token);
@@ -56,7 +53,6 @@ useEffect(()=>{
     })
     .finally(()=>setAuthChecked(true));
 },[]);
-if(window.location.pathname==='/setup-admin')return <SetupAdmin/>;
 const[section,setSection]=useState('Utama'),[sub,setSub]=useState(''),[data,setData]=useState([]),[products,setProducts]=useState([]),[warehouses,setWarehouses]=useState([]),[customers,setCustomers]=useState([]),[suppliers,setSuppliers]=useState([]),[summary,setSummary]=useState({}),[q,setQ]=useState(''),[modal,setModal]=useState(false),[form,setForm]=useState({}),[edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[cart,setCart]=useState([]),[saleCustomer,setSaleCustomer]=useState(''),[warehouse,setWarehouse]=useState(''),[paid,setPaid]=useState(''),[discount,setDiscount]=useState(0),[tax,setTax]=useState(0),[barcode,setBarcode]=useState('');
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
 const loadBasics=async()=>{try{const [p,w,c,s,b]=await Promise.all([api('/products'),api('/warehouses'),api('/customers'),api('/suppliers'),api('/bootstrap')]);setProducts(p);setWarehouses(w);setCustomers(c);setSuppliers(s);setSummary(b);if(!warehouse&&w[0])setWarehouse(String(w[0].id));}catch(e){tell(e.message)}};
