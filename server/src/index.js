@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import pg from 'pg';
 import dotenv from 'dotenv';
+import { randomBytes } from 'node:crypto';
 import { registerTransactionRoutes } from './transactions.js';
 import { registerCashRoutes } from './cash.js';
 import { registerAuthRoutes } from './auth.js';
