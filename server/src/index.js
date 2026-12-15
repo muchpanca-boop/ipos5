@@ -52,6 +52,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+registerAccountingRoutes(app, pool, asyncRoute);
 registerTransactionRoutes(app, pool, asyncRoute);
 registerCashRoutes(app, pool, asyncRoute);
 
