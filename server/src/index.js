@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { registerTransactionRoutes } from './transactions.js';
 import { registerCashRoutes } from './cash.js';
 import { registerAuthRoutes } from './auth.js';
+import { registerAccountingRoutes } from './accounting.js';
 dotenv.config();
 const { Pool } = pg;
 const databaseUrl = process.env.DATABASE_URL || 'postgres://ipos:ipos_local_change_me@localhost:5432/iposdb';
