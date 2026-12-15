@@ -1,4 +1,6 @@
 
+import { randomBytes } from 'node:crypto';
+
 export function registerTransactionRoutes(app, pool, asyncRoute) {
 
   // RIWAYAT TRANSAKSI PENJUALAN
@@ -69,7 +71,12 @@ export function registerTransactionRoutes(app, pool, asyncRoute) {
         const productId = Number(item.product_id);
         const qty = Number(item.qty);
 
-        if (!Number.isInteger(productId) || productId <= 0 || !(qty > 0) || !Number.isFinite(qty)) {
+        if (
+          !Number.isInteger(productId) ||
+          productId <= 0 ||
+          !(qty > 0) ||
+          !Number.isFinite(qty)
+        ) {
           throw Error('Produk atau jumlah barang tidak valid');
         }
 
@@ -92,13 +99,14 @@ export function registerTransactionRoutes(app, pool, asyncRoute) {
 
         const stock = Number(balanceResult.rows[0]?.qty || 0);
 
-        // Periksa juga barang yang sudah muncul pada baris sebelumnya.
         const previousQty = clean
           .filter(x => x.p.id === product.id)
           .reduce((sum, x) => sum + x.qty, 0);
 
         if (stock < previousQty + qty) {
-          throw Error(`Stok ${product.name} tidak mencukupi (tersedia ${stock})`);
+          throw Error(
+            `Stok ${product.name} tidak mencukupi (tersedia ${stock})`
+          );
         }
 
         const price = Number(item.price ?? product.selling_price);
@@ -118,10 +126,15 @@ export function registerTransactionRoutes(app, pool, asyncRoute) {
         });
       }
 
-      const total = Math.max(
-        0,
-        subtotal - discountValue + taxValue
-      );
+      subtotal = Math.round(subtotal * 100) / 100;
+
+      if (discountValue > subtotal) {
+        throw Error('Diskon tidak boleh melebihi subtotal');
+      }
+
+      const total = Math.round(
+        (subtotal - discountValue + taxValue) * 100
+      ) / 100;
 
       const paidAmount = Number(paid ?? total);
 
@@ -188,16 +201,131 @@ export function registerTransactionRoutes(app, pool, asyncRoute) {
         ]);
       }
 
-      // OTOMATIS CATAT PEMBAYARAN SEBAGAI KAS MASUK
-      if (paidAmount > 0) {
+      // CATAT KAS MASUK SEBESAR TAGIHAN, BUKAN UANG SEBELUM KEMBALIAN
+      if (total > 0) {
         await client.query(`
           INSERT INTO cash_entries
           (entry_type, category, description, amount)
           VALUES ('Masuk','Penjualan',$1,$2)
         `, [
           `Pembayaran transaksi ${invoice}`,
-          paidAmount
+          total
         ]);
+
+        // TENTUKAN AKUN KAS ATAU BANK
+        const method = String(payment_method).toLowerCase().trim();
+
+        const cashAccountCode =
+          ['tunai', 'cash'].includes(method)
+            ? '1101'
+            : '1102';
+
+        // AMBIL AKUN YANG DIPERLUKAN
+        const accountResult = await client.query(`
+          SELECT id, code, name
+          FROM accounts
+          WHERE code = ANY($1::varchar[])
+            AND is_active = TRUE
+        `, [[
+          cashAccountCode,
+          '4101',
+          '4102',
+          '2102'
+        ]]);
+
+        const accountMap = {};
+
+        for (const account of accountResult.rows) {
+          accountMap[account.code] = account;
+        }
+
+        const requiredAccounts = [
+          cashAccountCode,
+          '4101',
+          ...(discountValue > 0 ? ['4102'] : []),
+          ...(taxValue > 0 ? ['2102'] : [])
+        ];
+
+        for (const code of requiredAccounts) {
+          if (!accountMap[code]) {
+            throw Error(
+              `Akun ${code} tidak ditemukan atau tidak aktif. Periksa Daftar Akun.`
+            );
+          }
+        }
+
+        // BUAT JURNAL PENJUALAN OTOMATIS
+        const journalNo =
+          'JU-' + Date.now() + '-' +
+          randomBytes(2).toString('hex').toUpperCase();
+
+        const journalResult = await client.query(`
+          INSERT INTO journal_entries
+          (journal_no, journal_date, description,
+           reference_type, reference_id, status)
+          VALUES ($1, CURRENT_DATE, $2, 'Penjualan', $3, 'posted')
+          RETURNING id
+        `, [
+          journalNo,
+          `Penjualan ${invoice}`,
+          sale.id
+        ]);
+
+        const journalId = journalResult.rows[0].id;
+
+        // DEBIT KAS / BANK
+        await client.query(`
+          INSERT INTO journal_details
+          (journal_id, account_id, description, debit, credit)
+          VALUES ($1,$2,$3,$4,0)
+        `, [
+          journalId,
+          accountMap[cashAccountCode].id,
+          `Penerimaan penjualan ${invoice}`,
+          total
+        ]);
+
+        // KREDIT PENJUALAN
+        if (subtotal > 0) {
+          await client.query(`
+            INSERT INTO journal_details
+            (journal_id, account_id, description, debit, credit)
+            VALUES ($1,$2,$3,0,$4)
+          `, [
+            journalId,
+            accountMap['4101'].id,
+            `Pendapatan penjualan ${invoice}`,
+            subtotal
+          ]);
+        }
+
+        // DEBIT POTONGAN PENJUALAN
+        if (discountValue > 0) {
+          await client.query(`
+            INSERT INTO journal_details
+            (journal_id, account_id, description, debit, credit)
+            VALUES ($1,$2,$3,$4,0)
+          `, [
+            journalId,
+            accountMap['4102'].id,
+            `Diskon penjualan ${invoice}`,
+            discountValue
+          ]);
+        }
+
+        // KREDIT UTANG PAJAK
+        if (taxValue > 0) {
+          await client.query(`
+            INSERT INTO journal_details
+            (journal_id, account_id, description, debit, credit)
+            VALUES ($1,$2,$3,0,$4)
+          `, [
+            journalId,
+            accountMap['2102'].id,
+            `Pajak penjualan ${invoice}`,
+            taxValue
+          ]);
+        }
       }
 
       await client.query('COMMIT');
@@ -219,5 +347,4 @@ export function registerTransactionRoutes(app, pool, asyncRoute) {
       client.release();
     }
   }));
-
 }
