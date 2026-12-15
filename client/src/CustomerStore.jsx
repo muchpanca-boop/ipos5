@@ -10,6 +10,57 @@ const formatRupiah = (value) =>
     maximumFractionDigits: 0
   }).format(Number(value || 0));
 
+function getProductVisual(product) {
+  const text = `${product.category || ''} ${product.name || ''}`.toLowerCase();
+
+  if (text.includes('vitamin') || text.includes('suplemen')) {
+    return { icon: '🍊', bg: '#fff3d9', accent: '#e69a27' };
+  }
+
+  if (text.includes('masker')) {
+    return { icon: '😷', bg: '#e4f3ff', accent: '#479bd1' };
+  }
+
+  if (
+    text.includes('kasa') ||
+    text.includes('perban') ||
+    text.includes('plester')
+  ) {
+    return { icon: '🩹', bg: '#fff0e8', accent: '#e68b61' };
+  }
+
+  if (
+    text.includes('termometer') ||
+    text.includes('tensimeter') ||
+    text.includes('medis')
+  ) {
+    return { icon: '🩺', bg: '#e6f5f2', accent: '#319c8b' };
+  }
+
+  if (
+    text.includes('sabun') ||
+    text.includes('antiseptik') ||
+    text.includes('perawatan')
+  ) {
+    return { icon: '🧴', bg: '#f1eaff', accent: '#9470c9' };
+  }
+
+  if (
+    text.includes('obat') ||
+    text.includes('paracetamol') ||
+    text.includes('parasetamol') ||
+    text.includes('antasida') ||
+    text.includes('promag') ||
+    text.includes('diapet') ||
+    text.includes('oralit') ||
+    text.includes('obh')
+  ) {
+    return { icon: '💊', bg: '#e8f5e9', accent: '#399b61' };
+  }
+
+  return { icon: '🏥', bg: '#edf3f0', accent: '#16834f' };
+}
+
 export default function CustomerStore() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -364,7 +415,32 @@ export default function CustomerStore() {
 
             return (
               <article key={product.id} style={styles.card}>
-                <div style={styles.productIcon}>💊</div>
+                
+<div style={{
+  ...styles.productIcon,
+  background: getProductVisual(product).bg,
+  position: 'relative',
+  overflow: 'hidden'
+}}>
+  <span style={{
+    fontSize: 65,
+    filter: 'drop-shadow(0 5px 5px rgba(0,0,0,.10))'
+  }}>
+    {getProductVisual(product).icon}
+  </span>
+
+  <span style={{
+    position: 'absolute',
+    bottom: 9,
+    right: 12,
+    fontSize: 11,
+    fontWeight: 700,
+    color: getProductVisual(product).accent
+  }}>
+    {product.category || 'Produk'}
+  </span>
+</div>
+
 
                 <div style={{
                   fontSize: 11,
@@ -492,13 +568,13 @@ export default function CustomerStore() {
                     }}
                   >
                     <div style={{
-                      background: '#eff8f1',
-                      borderRadius: 10,
-                      padding: 13,
-                      fontSize: 25
-                    }}>
-                      💊
-                    </div>
+  background: getProductVisual(item).bg,
+  borderRadius: 10,
+  padding: 13,
+  fontSize: 25
+}}>
+  {getProductVisual(item).icon}
+</div>
 
                     <div style={{ flex: 1 }}>
                       <strong>{item.name}</strong>
