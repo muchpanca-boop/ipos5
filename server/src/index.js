@@ -21,6 +21,29 @@ const { requireAuth } = registerAuthRoutes(app, pool, asyncRoute);
 const tables = {products:{fields:['sku','barcode','name','category_id','unit_id','purchase_price','selling_price','min_stock','active'],search:['sku','barcode','name']},categories:{fields:['name'],search:['name']},units:{fields:['name','abbreviation'],search:['name','abbreviation']},warehouses:{fields:['name'],search:['name']},suppliers:{fields:['name','phone','address'],search:['name','phone']},customers:{fields:['name','phone','address'],search:['name','phone']},cash_entries:{fields:['entry_type','category','description','amount'],search:['category','description']}};
 app.get('/api/health', asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,database:'connected'});}));
 
+// KATALOG PRODUK PUBLIK UNTUK HALAMAN PEMBELI
+app.get('/api/store/products', asyncRoute(async (req, res) => {
+  const result = await pool.query(`
+    SELECT
+      p.id,
+      p.sku,
+      p.name,
+      p.selling_price,
+      c.name AS category,
+      u.name AS unit,
+      COALESCE(SUM(sb.qty), 0)::numeric AS stock
+    FROM products p
+    LEFT JOIN categories c ON c.id = p.category_id
+    LEFT JOIN units u ON u.id = p.unit_id
+    LEFT JOIN stock_balances sb ON sb.product_id = p.id
+    WHERE p.active = TRUE
+    GROUP BY p.id, c.name, u.name
+    ORDER BY p.name ASC
+  `);
+
+  res.json(result.rows);
+}));
+
 app.use('/api', requireAuth);
 
 // Pembatasan hak akses Admin dan Kasir
