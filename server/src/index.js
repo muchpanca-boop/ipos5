@@ -44,6 +44,192 @@ app.get('/api/store/products', asyncRoute(async (req, res) => {
   res.json(result.rows);
 }));
 
+
+// CHECKOUT PELANGGAN TANPA LOGIN
+app.post('/api/store/orders', asyncRoute(async (req, res) => {
+  const {
+    customer_name,
+    customer_phone,
+    delivery_type = 'Ambil di toko',
+    customer_address = '',
+    payment_method,
+    items = []
+  } = req.body;
+
+  // Validasi data pembeli
+  if (
+    !customer_name?.trim() ||
+    !customer_phone?.trim() ||
+    !payment_method ||
+    !Array.isArray(items) ||
+    items.length === 0
+  ) {
+    return res.status(400).json({
+      error: 'Nama, nomor WhatsApp, pembayaran, dan barang wajib diisi.'
+    });
+  }
+
+  if (!['Ambil di toko', 'Diantar'].includes(delivery_type)) {
+    return res.status(400).json({
+      error: 'Pilihan pengiriman tidak valid.'
+    });
+  }
+
+  if (delivery_type === 'Diantar' && !customer_address.trim()) {
+    return res.status(400).json({
+      error: 'Alamat pengiriman wajib diisi.'
+    });
+  }
+
+  if (!['Tunai saat pengambilan', 'Transfer Bank'].includes(payment_method)) {
+    return res.status(400).json({
+      error: 'Metode pembayaran tidak valid.'
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Gabungkan produk yang sama jika dikirim lebih dari sekali
+    const groupedItems = new Map();
+
+    for (const item of items) {
+      const productId = Number(item.product_id);
+      const qty = Number(item.qty);
+
+      if (
+        !Number.isInteger(productId) ||
+        productId <= 0 ||
+        !Number.isFinite(qty) ||
+        qty <= 0
+      ) {
+        throw Error('Produk atau jumlah pesanan tidak valid.');
+      }
+
+      groupedItems.set(
+        productId,
+        (groupedItems.get(productId) || 0) + qty
+      );
+    }
+
+    let subtotal = 0;
+    const orderItems = [];
+
+    for (const [productId, qty] of groupedItems) {
+      // Harga selalu diambil dari database, bukan browser pembeli
+      const result = await client.query(`
+        SELECT
+          p.id,
+          p.name,
+          p.selling_price,
+          COALESCE((
+            SELECT SUM(sb.qty)
+            FROM stock_balances sb
+            WHERE sb.product_id = p.id
+          ), 0) AS stock
+        FROM products p
+        WHERE p.id = $1 AND p.active = TRUE
+      `, [productId]);
+
+      const product = result.rows[0];
+
+      if (!product) {
+        throw Error('Ada produk yang tidak ditemukan atau tidak aktif.');
+      }
+
+      if (Number(product.stock) < qty) {
+        throw Error(`Stok ${product.name} tidak mencukupi.`);
+      }
+
+      const price = Number(product.selling_price);
+      const lineTotal = Math.round(price * qty * 100) / 100;
+
+      subtotal += lineTotal;
+
+      orderItems.push({
+        product_id: product.id,
+        product_name: product.name,
+        qty,
+        price,
+        line_total: lineTotal
+      });
+    }
+
+    subtotal = Math.round(subtotal * 100) / 100;
+
+    const orderNo =
+      'ORD-' + Date.now() + '-' +
+      randomBytes(2).toString('hex').toUpperCase();
+
+    // Simpan pesanan utama
+    const orderResult = await client.query(`
+      INSERT INTO store_orders (
+        order_no,
+        customer_name,
+        customer_phone,
+        delivery_type,
+        customer_address,
+        payment_method,
+        payment_status,
+        order_status,
+        subtotal,
+        total
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,'Belum Dibayar',
+              'Menunggu Konfirmasi',$7,$7)
+      RETURNING *
+    `, [
+      orderNo,
+      customer_name.trim(),
+      customer_phone.trim(),
+      delivery_type,
+      customer_address.trim(),
+      payment_method,
+      subtotal
+    ]);
+
+    const order = orderResult.rows[0];
+
+    // Simpan detail produk pesanan
+    for (const item of orderItems) {
+      await client.query(`
+        INSERT INTO store_order_items (
+          order_id,
+          product_id,
+          product_name,
+          qty,
+          price,
+          line_total
+        )
+        VALUES ($1,$2,$3,$4,$5,$6)
+      `, [
+        order.id,
+        item.product_id,
+        item.product_name,
+        item.qty,
+        item.price,
+        item.line_total
+      ]);
+    }
+
+    await client.query('COMMIT');
+
+    res.status(201).json({
+      message: 'Pesanan berhasil dibuat.',
+      order,
+      items: orderItems
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}));
+
 app.use('/api', requireAuth);
 
 // Pembatasan hak akses Admin dan Kasir
