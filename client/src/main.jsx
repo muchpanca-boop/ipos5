@@ -169,6 +169,15 @@ useEffect(()=>{
 const key=useMemo(()=>({ 'Master Data':'products','Pembelian':'purchases','Penjualan':'sales','Persediaan':'stock','Akuntansi':'cash_entries','Laporan':'reports','Pengaturan':'settings'}[section]),[section]);
 const load=async()=>{try{let d=[];if(section==='Master Data')d=await api('/'+(sub||'products')+'?q='+encodeURIComponent(q));else if(section==='Persediaan')d=await api('/stock');else if(section==='Penjualan')d=await api('/sales');else if(section==='Pembelian')d=await api('/purchases');else if(section==='Akuntansi')d=await api('/cash_entries');else if(section==='Laporan')d=await api('/reports/summary');setData(d);}catch(e){tell(e.message)}};
 useEffect(()=>{if(section!=='Utama'&&section!=='Perakitan'&&section!=='Pengaturan')load();},[section,sub]);
+useEffect(() => {
+  if (
+    currentUser &&
+    section === 'Penjualan' &&
+    sub === 'Riwayat Transaksi'
+  ) {
+    loadSaleHistory();
+  }
+}, [currentUser, section, sub]);
 const openForm=(row=null)=>{setEdit(row?.id||null);const cfg=configs[sub||'products'];let f={};cfg?.fields.forEach(([k])=>f[k]=row?.[k]??'');setForm(f);setModal(true)};
 const save=async()=>{try{setBusy(true);const path='/'+(sub||'products');await api(path+(edit?'/'+edit:''),{method:edit?'PUT':'POST',body:JSON.stringify(form)});setModal(false);await load();await loadBasics();tell('Data berhasil disimpan');}catch(e){tell(e.message)}finally{setBusy(false)}};
 const addCart=prod=>{const old=cart.find(x=>x.product_id===prod.id);setCart(old?cart.map(x=>x.product_id===prod.id?{...x,qty:Number(x.qty)+1}:x):[...cart,{product_id:prod.id,name:prod.name,qty:1,price:Number(prod.selling_price)}]);};
