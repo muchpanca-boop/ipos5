@@ -124,7 +124,33 @@ const changeUserPassword=async(user)=>{
     tell(e.message);
   }
 };
+const loadSaleHistory = async () => {
+  try {
+    setHistoryLoading(true);
+    const result = await api('/sales');
+    setSaleHistory(Array.isArray(result) ? result : []);
+  } catch (e) {
+    tell(e.message);
+  } finally {
+    setHistoryLoading(false);
+  }
+};
 
+const openSaleDetail = async (sale) => {
+  try {
+    setSelectedSale(sale);
+    setSaleDetails([]);
+    const result = await api('/ledger/sales/' + sale.id);
+    setSaleDetails(Array.isArray(result) ? result : []);
+  } catch (e) {
+    tell(e.message);
+  }
+};
+
+const closeSaleDetail = () => {
+  setSelectedSale(null);
+  setSaleDetails([]);
+};
 const loadBasics=async()=>{try{const [p,w,c,s,b]=await Promise.all([api('/products'),api('/warehouses'),api('/customers'),api('/suppliers'),api('/bootstrap')]);setProducts(p);setWarehouses(w);setCustomers(c);setSuppliers(s);setSummary(b);if(!warehouse&&w[0])setWarehouse(String(w[0].id));}catch(e){tell(e.message)}};
 useEffect(()=>{
   if(currentUser){
