@@ -59,6 +59,11 @@ const[section,setSection]=useState('Utama'),[sub,setSub]=useState(''),[data,setD
 const [users,setUsers]=useState([]);
 const [userForm,setUserForm]=useState({username:'',password:''});
 const [userBusy,setUserBusy]=useState(false);
+const [saleHistory,setSaleHistory]=useState([]);
+const [historySearch,setHistorySearch]=useState('');
+const [selectedSale,setSelectedSale]=useState(null);
+const [saleDetails,setSaleDetails]=useState([]);
+const [historyLoading,setHistoryLoading]=useState(false);
 
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
   
