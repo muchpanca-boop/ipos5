@@ -69,6 +69,14 @@ export default function CustomerStore() {
   const [category, setCategory] = useState('Semua');
   const [cart, setCart] = useState([]);
   const [showCart, setShowCart] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [deliveryType, setDeliveryType] = useState('Ambil di toko');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('Tunai saat pengambilan');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [orderSuccess, setOrderSuccess] = useState('');
 
   useEffect(() => {
     loadProducts();
@@ -157,6 +165,65 @@ export default function CustomerStore() {
         .filter(item => item.qty > 0)
     );
   }
+  
+async function checkout() {
+  if (!customerName.trim() || !customerPhone.trim()) {
+    setCheckoutError('Nama dan nomor WhatsApp wajib diisi.');
+    return;
+  }
+
+  if (deliveryType === 'Diantar' && !customerAddress.trim()) {
+    setCheckoutError('Alamat pengiriman wajib diisi.');
+    return;
+  }
+
+  if (cart.length === 0) {
+    setCheckoutError('Keranjang masih kosong.');
+    return;
+  }
+
+  try {
+    setCheckoutLoading(true);
+    setCheckoutError('');
+
+    const response = await fetch(`${API_BASE}/api/store/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        delivery_type: deliveryType,
+        customer_address: customerAddress,
+        payment_method: paymentMethod,
+        items: cart.map(item => ({
+          product_id: item.id,
+          qty: item.qty
+        }))
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Checkout gagal.');
+    }
+
+    setOrderSuccess(data.order.order_no);
+    setCart([]);
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+    setDeliveryType('Ambil di toko');
+    setPaymentMethod('Tunai saat pengambilan');
+
+  } catch (error) {
+    setCheckoutError(error.message || 'Terjadi kesalahan.');
+  } finally {
+    setCheckoutLoading(false);
+  }
+}
 
   const styles = {
     page: {
@@ -618,16 +685,112 @@ export default function CustomerStore() {
                     {formatRupiah(cartTotal)}
                   </span>
                 </div>
+                
+{orderSuccess ? (
+  <div style={{
+    marginTop: 25,
+    padding: 20,
+    background: '#e9f8ef',
+    borderRadius: 14,
+    textAlign: 'center'
+  }}>
+    <div style={{ fontSize: 45 }}>🎉</div>
+    <h3 style={{ color: '#16834f' }}>Pesanan Berhasil!</h3>
+    <p>Nomor pesanan kamu:</p>
+    <strong style={{ fontSize: 18 }}>{orderSuccess}</strong>
+    <p style={{ color: '#65766b', fontSize: 13 }}>
+      Pesanan menunggu konfirmasi dari pihak apotek.
+    </p>
+    <button
+      onClick={() => {
+        setOrderSuccess('');
+        setShowCart(false);
+      }}
+      style={styles.addButton}
+    >
+      Selesai
+    </button>
+  </div>
+) : (
+  <div style={{ marginTop: 25 }}>
+    <h3>Data Pemesan</h3>
 
-                <p style={{
-                  fontSize: 12,
-                  color: '#78867d',
-                  lineHeight: 1.6
-                }}>
-                  Keranjang ini masih berupa simulasi. Proses checkout
-                  akan diaktifkan setelah sistem pesanan dan akun pelanggan
-                  selesai dibuat.
-                </p>
+    <input
+      value={customerName}
+      onChange={e => setCustomerName(e.target.value)}
+      placeholder="Nama lengkap"
+      style={styles.search}
+    />
+
+    <input
+      value={customerPhone}
+      onChange={e => setCustomerPhone(e.target.value)}
+      placeholder="Nomor WhatsApp"
+      style={{ ...styles.search, marginTop: 12, maxWidth: '100%' }}
+    />
+
+    <h3>Metode Pengambilan</h3>
+
+    <select
+      value={deliveryType}
+      onChange={e => setDeliveryType(e.target.value)}
+      style={{ ...styles.search, maxWidth: '100%' }}
+    >
+      <option>Ambil di toko</option>
+      <option>Diantar</option>
+    </select>
+
+    {deliveryType === 'Diantar' && (
+      <textarea
+        value={customerAddress}
+        onChange={e => setCustomerAddress(e.target.value)}
+        placeholder="Masukkan alamat lengkap"
+        style={{
+          ...styles.search,
+          marginTop: 12,
+          width: '100%',
+          minHeight: 85,
+          boxSizing: 'border-box'
+        }}
+      />
+    )}
+
+    <h3>Metode Pembayaran</h3>
+
+    <select
+      value={paymentMethod}
+      onChange={e => setPaymentMethod(e.target.value)}
+      style={{ ...styles.search, maxWidth: '100%' }}
+    >
+      <option>Tunai saat pengambilan</option>
+      <option>Transfer Bank</option>
+    </select>
+
+    {checkoutError && (
+      <p style={{
+        color: '#b42318',
+        background: '#fff0f0',
+        padding: 12,
+        borderRadius: 8
+      }}>
+        {checkoutError}
+      </p>
+    )}
+
+    <button
+      onClick={checkout}
+      disabled={checkoutLoading}
+      style={{
+        ...styles.addButton,
+        marginTop: 20,
+        opacity: checkoutLoading ? 0.6 : 1
+      }}
+    >
+      {checkoutLoading ? 'Memproses Pesanan...' : 'Buat Pesanan Sekarang'}
+    </button>
+  </div>
+)}
+
               </>
             )}
           </div>
