@@ -245,4 +245,212 @@ export function registerAccountingRoutes(app, pool, asyncRoute) {
 
     res.json(result.rows);
   }));
+  
+  // LAPORAN LABA RUGI
+  app.get('/api/accounting/profit-loss', asyncRoute(async (req, res) => {
+    const { from, to } = req.query;
+
+    const result = await pool.query(`
+  SELECT
+    a.id,
+    a.code,
+    a.name,
+    a.account_type,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'Pendapatan' THEN d.credit - d.debit
+        WHEN a.account_type = 'Beban' THEN d.debit - d.credit
+        ELSE 0
+      END
+    ), 0) AS amount
+  FROM accounts a
+  LEFT JOIN (
+    SELECT d.account_id, d.debit, d.credit
+    FROM journal_details d
+    JOIN journal_entries j ON j.id = d.journal_id
+    WHERE j.status = 'posted'
+      AND ($1::date IS NULL OR j.journal_date >= $1::date)
+      AND ($2::date IS NULL OR j.journal_date <= $2::date)
+  ) d ON d.account_id = a.id
+  WHERE a.is_active = TRUE
+    AND a.account_type IN ('Pendapatan', 'Beban')
+  GROUP BY a.id
+  ORDER BY a.code
+`, [from || null, to || null]);
+
+    const revenue = result.rows
+      .filter(row => row.account_type === 'Pendapatan')
+      .reduce((sum, row) => sum + Number(row.amount), 0);
+
+    const expenses = result.rows
+      .filter(row => row.account_type === 'Beban')
+      .reduce((sum, row) => sum + Number(row.amount), 0);
+
+    res.json({
+      from: from || null,
+      to: to || null,
+      revenue,
+      expenses,
+      net_profit: revenue - expenses,
+      details: result.rows
+    });
+  }));
+
+  // NERACA PER TANGGAL
+  app.get('/api/accounting/balance-sheet', asyncRoute(async (req, res) => {
+    const { to } = req.query;
+
+   const result = await pool.query(`
+  SELECT
+    a.id,
+    a.code,
+    a.name,
+    a.account_type,
+    a.normal_balance,
+    COALESCE(SUM(
+      CASE
+        WHEN a.normal_balance = 'Debit' THEN d.debit - d.credit
+        ELSE d.credit - d.debit
+      END
+    ), 0) AS balance
+  FROM accounts a
+  LEFT JOIN (
+    SELECT d.account_id, d.debit, d.credit
+    FROM journal_details d
+    JOIN journal_entries j ON j.id = d.journal_id
+    WHERE j.status = 'posted'
+      AND j.journal_date <= COALESCE($1::date, CURRENT_DATE)
+  ) d ON d.account_id = a.id
+  WHERE a.is_active = TRUE
+    AND a.account_type IN ('Aset', 'Kewajiban', 'Modal')
+  GROUP BY a.id
+  ORDER BY a.code
+`, [to || null]);
+
+    const profitResult = await pool.query(`
+      SELECT COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'Pendapatan'
+            THEN d.credit - d.debit
+          WHEN a.account_type = 'Beban'
+            THEN d.debit - d.credit
+          ELSE 0
+        END
+      ), 0) AS net_profit
+      FROM journal_details d
+      JOIN journal_entries j ON j.id = d.journal_id
+      JOIN accounts a ON a.id = d.account_id
+      WHERE j.status = 'posted'
+        AND j.journal_date <= COALESCE($1::date, CURRENT_DATE)
+        AND a.account_type IN ('Pendapatan', 'Beban')
+    `, [to || null]);
+
+    const assets = result.rows
+      .filter(row => row.account_type === 'Aset')
+      .reduce((sum, row) => sum + Number(row.balance), 0);
+
+    const liabilities = result.rows
+      .filter(row => row.account_type === 'Kewajiban')
+      .reduce((sum, row) => sum + Number(row.balance), 0);
+
+    const capital = result.rows
+      .filter(row => row.account_type === 'Modal')
+      .reduce((sum, row) => sum + Number(row.balance), 0);
+
+    const netProfit = Number(profitResult.rows[0].net_profit);
+    const totalEquity = capital + netProfit;
+
+    res.json({
+      as_of: to || null,
+      assets,
+      liabilities,
+      capital,
+      net_profit: netProfit,
+      total_equity: totalEquity,
+      total_liabilities_and_equity: liabilities + totalEquity,
+      difference: assets - liabilities - totalEquity,
+      details: result.rows
+    });
+  }));
+
+  // LAPORAN ARUS KAS
+  app.get('/api/accounting/cash-flow', asyncRoute(async (req, res) => {
+    const { from, to } = req.query;
+
+    const result = await pool.query(`
+      SELECT
+        j.journal_date,
+        j.journal_no,
+        j.description,
+        a.code AS cash_account_code,
+        a.name AS cash_account_name,
+        d.debit AS cash_in,
+        d.credit AS cash_out,
+        COALESCE(
+          STRING_AGG(DISTINCT other_account.name, ', '),
+          '-'
+        ) AS counterpart_accounts,
+        CASE
+          WHEN BOOL_OR(other_account.code LIKE '14%')
+            THEN 'Investasi'
+          WHEN BOOL_OR(
+            other_account.account_type = 'Modal'
+            OR (
+              other_account.account_type = 'Kewajiban'
+              AND other_account.code NOT IN ('2101', '2102')
+            )
+          )
+            THEN 'Pendanaan'
+          ELSE 'Operasional'
+        END AS activity
+      FROM journal_details d
+      JOIN journal_entries j ON j.id = d.journal_id
+      JOIN accounts a ON a.id = d.account_id
+      LEFT JOIN journal_details other
+        ON other.journal_id = j.id
+        AND other.id <> d.id
+      LEFT JOIN accounts other_account
+        ON other_account.id = other.account_id
+      WHERE j.status = 'posted'
+        AND a.code IN ('1101', '1102')
+        AND ($1::date IS NULL OR j.journal_date >= $1::date)
+        AND ($2::date IS NULL OR j.journal_date <= $2::date)
+      GROUP BY
+        d.id, j.id, j.journal_date, j.journal_no,
+        j.description, a.code, a.name, d.debit, d.credit
+      ORDER BY j.journal_date DESC, j.id DESC
+    `, [from || null, to || null]);
+
+    const summary = {
+      operating_in: 0,
+      operating_out: 0,
+      investing_in: 0,
+      investing_out: 0,
+      financing_in: 0,
+      financing_out: 0
+    };
+
+    for (const row of result.rows) {
+      const prefix = row.activity === 'Investasi'
+        ? 'investing'
+        : row.activity === 'Pendanaan'
+          ? 'financing'
+          : 'operating';
+
+      summary[prefix + '_in'] += Number(row.cash_in || 0);
+      summary[prefix + '_out'] += Number(row.cash_out || 0);
+    }
+
+    summary.net_cash_flow =
+      summary.operating_in - summary.operating_out +
+      summary.investing_in - summary.investing_out +
+      summary.financing_in - summary.financing_out;
+
+    res.json({
+      from: from || null,
+      to: to || null,
+      summary,
+      details: result.rows
+    });
+  }));
 }
