@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import SetupAdmin from './SetupAdmin.jsx';
 import Login from './Login.jsx';
 import Accounting from './Accounting.jsx';
+import CustomerStore from './CustomerStore.jsx';
 import{createRoot}from'react-dom/client';
 import{Home,Package,ShoppingCart,ShoppingBag,Wrench,Boxes,Calculator,ChartNoAxesCombined,Settings,Users,Truck,Barcode,Plus,Search,RefreshCw,Printer,Trash2,Save,Database,Wallet,FileText,ChevronDown,Menu,CheckCircle2,AlertTriangle}from'lucide-react';import './style.css';
 const API_BASE=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'');
@@ -540,4 +541,10 @@ function PageHead({title,subtitle,onRefresh,onAdd}){return <div className="pageh
 function Table({rows=[],cols=[],onEdit,onDelete}){return <div className="tablewrap"><table><thead><tr>{cols.map(([k,l])=><th>{l}</th>)}{(onEdit||onDelete)&&<th>Aksi</th>}</tr></thead><tbody>{rows.map(r=><tr>{cols.map(([k])=><td>{['purchase_price','selling_price','amount','total'].includes(k)?money(r[k]):r[k]??'-'}</td>)}{(onEdit||onDelete)&&<td className="actions">{onEdit&&<button onClick={()=>onEdit(r)}>Ubah</button>}{onDelete&&<button className="del" onClick={()=>onDelete(r)}>Hapus</button>}</td>}</tr>)}{!rows.length&&<tr><td colSpan={cols.length+1} className="empty">Belum ada data untuk ditampilkan</td></tr>}</tbody></table></div>}
 function Reports({data}){if(!data?.sales)return <div className="page"><PageHead title="Laporan" subtitle="Ringkasan penjualan, pembelian, dan persediaan" onRefresh={()=>location.reload()}/><div className="empty">Memuat laporan...</div></div>;return <div className="page"><PageHead title="Laporan" subtitle="Ringkasan 30 hari terakhir" onRefresh={()=>location.reload()}/><div className="stats"><Stat icon={ShoppingCart} label="Total Penjualan" value={money(data.sales.total)}/><Stat icon={ShoppingBag} label="Total Pembelian" value={money(data.purchases.total)}/><Stat icon={FileText} label="Transaksi Jual" value={data.sales.count}/><Stat icon={AlertTriangle} label="Stok Menipis" value={data.low_stock.length}/></div><h3 className="sectionlabel">Barang di bawah stok minimum</h3><Table rows={data.low_stock} cols={ [['sku','Kode'],['name','Nama Barang'],['qty','Stok'],['min_stock','Minimum']] }/><h3 className="sectionlabel">Penjualan 7 hari terakhir</h3><div className="panel chartlist">{data.sales_by_day.map(x=><div><span>{new Date(x.day).toLocaleDateString('id-ID')}</span><div><i style={{width:Math.max(3,Number(x.total)/(Math.max(...data.sales_by_day.map(y=>Number(y.total)),1))*100)+'%'}}/></div><b>{money(x.total)}</b></div>)}</div></div>}
 
-createRoot(document.getElementById('root')).render(<App/>);
+const currentPath = window.location.pathname;
+
+createRoot(document.getElementById('root')).render(
+  currentPath === '/customer' || currentPath === '/customer/'
+    ? <CustomerStore />
+    : <App />
+);
