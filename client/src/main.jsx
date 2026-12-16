@@ -69,6 +69,7 @@ const [onlineOrders,setOnlineOrders]=useState([]);
 const [orderLoading,setOrderLoading]=useState(false);
 const [selectedOrder,setSelectedOrder]=useState(null);
 const [orderItems,setOrderItems]=useState([]);
+const [selectedWarehouseId,setSelectedWarehouseId]=useState('');
 
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
   
@@ -157,6 +158,11 @@ const openOrderDetail = async (order) => {
     const result = await api('/store/orders/' + order.id);
     setSelectedOrder(result.order);
     setOrderItems(result.items || []);
+    setSelectedWarehouseId(
+  result.order.warehouse_id
+    ? String(result.order.warehouse_id)
+    : ''
+);
   } catch (e) {
     tell(e.message);
   }
@@ -175,6 +181,61 @@ const updateOrderStatus = async (order, status) => {
     tell(e.message);
   }
 };
+
+const updateOrderPayment = async (order, paymentStatus) => {
+  try {
+    await api('/store/orders/' + order.id + '/payment', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        payment_status: paymentStatus
+      })
+    });
+
+    await loadOnlineOrders();
+
+    const result = await api('/store/orders/' + order.id);
+    setSelectedOrder(result.order);
+    setOrderItems(result.items || []);
+
+    tell('Status pembayaran berhasil diperbarui');
+  } catch (e) {
+    tell(e.message);
+  }
+};
+
+const completeOnlineOrder = async (order) => {
+  try {
+    if (!selectedWarehouseId) {
+      tell('Pilih gudang terlebih dahulu');
+      return;
+    }
+
+    if (order.payment_status !== 'Dibayar') {
+      tell('Konfirmasi pembayaran terlebih dahulu');
+      return;
+    }
+
+    const result = await api(
+      '/store/orders/' + order.id + '/complete',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          warehouse_id: Number(selectedWarehouseId)
+        })
+      }
+    );
+
+    await loadOnlineOrders();
+    setSelectedOrder(null);
+    setOrderItems([]);
+
+    tell('Pesanan berhasil menjadi transaksi penjualan: ' +
+      result.sale.invoice_no);
+  } catch (e) {
+    tell(e.message);
+  }
+};
+
 const openSaleDetail = async (sale) => {
   try {
     setSelectedSale(sale);
@@ -543,6 +604,93 @@ return <div className="app"><header className="top"><div className="brand"><span
         </div>
       </div>
 
+<div style={{
+  marginTop: 20,
+  padding: 16,
+  background: '#f8f7ff',
+  borderRadius: 12
+}}>
+  <h3>Proses Pesanan Online</h3>
+
+  <p>
+    Status pembayaran: <strong>
+      {selectedOrder.payment_status}
+    </strong>
+  </p>
+
+  {!selectedOrder.sale_id &&
+   selectedOrder.order_status !== 'Ditolak' && (
+    <>
+      {selectedOrder.payment_status !== 'Dibayar' && (
+        <button
+          onClick={() =>
+            updateOrderPayment(selectedOrder, 'Dibayar')
+          }
+          style={{
+            padding: '10px 16px',
+            border: 0,
+            borderRadius: 8,
+            background: '#16a34a',
+            color: 'white',
+            cursor: 'pointer',
+            marginBottom: 14
+          }}
+        >
+          Konfirmasi Pembayaran Diterima
+        </button>
+      )}
+
+      <div style={{ marginTop: 10 }}>
+        <label>Pilih Gudang untuk Penjualan</label>
+        <select
+          value={selectedWarehouseId}
+          onChange={e => setSelectedWarehouseId(e.target.value)}
+          style={{
+            display: 'block',
+            width: '100%',
+            padding: 10,
+            marginTop: 8,
+            borderRadius: 8
+          }}
+        >
+          <option value="">-- Pilih Gudang --</option>
+          {warehouses.map(w => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        onClick={() => completeOnlineOrder(selectedOrder)}
+        disabled={selectedOrder.payment_status !== 'Dibayar'}
+        style={{
+          width: '100%',
+          padding: 12,
+          marginTop: 14,
+          border: 0,
+          borderRadius: 8,
+          background: selectedOrder.payment_status === 'Dibayar'
+            ? '#6d5dfc'
+            : '#aaa',
+          color: 'white',
+          cursor: 'pointer'
+        }}
+      >
+        Selesaikan Pesanan & Buat Penjualan
+      </button>
+    </>
+  )}
+
+  {selectedOrder.sale_id && (
+    <p style={{ color: '#16834f', fontWeight: 600 }}>
+      Pesanan sudah menjadi transaksi penjualan.
+      ID Penjualan: {selectedOrder.sale_id}
+    </p>
+  )}
+</div>
+
       <div style={{marginTop:22}}>
         <label>
           <b>Ubah Status Pesanan</b>
@@ -555,7 +703,6 @@ return <div className="app"><header className="top"><div className="brand"><span
             <option value="Diproses">Diproses</option>
             <option value="Siap Diambil">Siap Diambil</option>
             <option value="Dalam Pengiriman">Dalam Pengiriman</option>
-            <option value="Selesai">Selesai</option>
             <option value="Ditolak">Ditolak</option>
           </select>
         </label>
