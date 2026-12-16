@@ -405,4 +405,64 @@ app.get('/api/reports/summary',asyncRoute(async(req,res)=>{const [sales,purchase
 app.get('/api/ledger/stock',asyncRoute(async(req,res)=>{const r=await pool.query(`SELECT m.*,p.name product,w.name warehouse FROM stock_movements m JOIN products p ON p.id=m.product_id JOIN warehouses w ON w.id=m.warehouse_id ORDER BY m.id DESC LIMIT 500`);res.json(r.rows);}))
 app.use((err,req,res,next)=>{console.error(err);res.status(400).json({error:err.message||'Terjadi kesalahan server'});});
 const port=process.env.PORT||4000;
+// PROFIL TOKO
+app.get('/api/store-profile', asyncRoute(async (req, res) => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS store_profile (
+      id INTEGER PRIMARY KEY,
+      store_name VARCHAR(150) NOT NULL DEFAULT '',
+      address TEXT DEFAULT '',
+      phone VARCHAR(30) DEFAULT '',
+      email VARCHAR(150) DEFAULT '',
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    INSERT INTO store_profile (id)
+    VALUES (1)
+    ON CONFLICT (id) DO NOTHING
+  `);
+
+  const result = await pool.query(
+    'SELECT * FROM store_profile WHERE id = 1'
+  );
+
+  res.json(result.rows[0]);
+}));
+
+app.put('/api/store-profile', asyncRoute(async (req, res) => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS store_profile (
+      id INTEGER PRIMARY KEY,
+      store_name VARCHAR(150) NOT NULL DEFAULT '',
+      address TEXT DEFAULT '',
+      phone VARCHAR(30) DEFAULT '',
+      email VARCHAR(150) DEFAULT '',
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  const { store_name, address, phone, email } = req.body;
+
+  const result = await pool.query(`
+    INSERT INTO store_profile
+      (id, store_name, address, phone, email, updated_at)
+    VALUES (1, $1, $2, $3, $4, CURRENT_TIMESTAMP)
+    ON CONFLICT (id) DO UPDATE SET
+      store_name = EXCLUDED.store_name,
+      address = EXCLUDED.address,
+      phone = EXCLUDED.phone,
+      email = EXCLUDED.email,
+      updated_at = CURRENT_TIMESTAMP
+    RETURNING *
+  `, [
+    store_name || '',
+    address || '',
+    phone || '',
+    email || ''
+  ]);
+
+  res.json(result.rows[0]);
+}));
 app.listen(port, '0.0.0.0', ()=>console.log(`iPOS-style API listening on ${port}`));
