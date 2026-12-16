@@ -693,10 +693,42 @@ return <div className="app"><header className="top"><div className="brand"><span
     </div>
   </div>
 ) : (
-<div className="page"><div className="pagehead"><div><h2>Pengaturan</h2><p>Konfigurasi aplikasi dan koneksi database</p></div></div><div className="panel settings"><div><Database/><b>PostgreSQL</b><span>Database aktif dan terhubung melalui API.</span></div><div><CheckCircle2/><b>API Status</b><span>Terhubung ke layanan POS.</span></div><div><Settings/><b>Profil Toko</b><span>Pengaturan profil dan pengguna disiapkan untuk pengembangan berikutnya.</span></div></div></div>
-)}
+
+{section==='Pengaturan'&&sub==='Profil Toko'?(
+  <StoreProfile api={api} tell={tell}/>
+):section==='Pengaturan'?(
+  <div className="page">
+    <div className="pagehead">
+      <div>
+        <h2>Pengaturan</h2>
+        <p>Konfigurasi aplikasi dan koneksi database</p>
+      </div>
+    </div>
+    <div className="panel settings">
+      <div>
+        <Database/>
+        <b>PostgreSQL</b>
+        <span>Database aktif dan terhubung melalui API.</span>
+      </div>
+      <div>
+        <CheckCircle2/>
+        <b>API Status</b>
+        <span>Terhubung ke layanan POS.</span>
+      </div>
+      <div>
+        <Settings/>
+        <b>Profil Toko</b>
+        <span>Atur identitas dan informasi toko melalui menu Profil Toko.</span>
+      </div>
+    </div>
+  </div>
+):null}
 </main></div>
 {notice&&<div className="toast">{notice}</div>}
+</>
+</>
+</>
+
   
 {selectedOrder && (
   <div className="overlay">
