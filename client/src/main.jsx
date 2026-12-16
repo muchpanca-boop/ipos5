@@ -65,6 +65,10 @@ const [historySearch,setHistorySearch]=useState('');
 const [selectedSale,setSelectedSale]=useState(null);
 const [saleDetails,setSaleDetails]=useState([]);
 const [historyLoading,setHistoryLoading]=useState(false);
+const [onlineOrders,setOnlineOrders]=useState([]);
+const [orderLoading,setOrderLoading]=useState(false);
+const [selectedOrder,setSelectedOrder]=useState(null);
+const [orderItems,setOrderItems]=useState([]);
 
 const tell=s=>{setNotice(s);setTimeout(()=>setNotice(''),3500)};
   
@@ -136,7 +140,41 @@ const loadSaleHistory = async () => {
     setHistoryLoading(false);
   }
 };
+const loadOnlineOrders = async () => {
+  try {
+    setOrderLoading(true);
+    const result = await api('/store/orders');
+    setOnlineOrders(Array.isArray(result) ? result : []);
+  } catch (e) {
+    tell(e.message);
+  } finally {
+    setOrderLoading(false);
+  }
+};
 
+const openOrderDetail = async (order) => {
+  try {
+    const result = await api('/store/orders/' + order.id);
+    setSelectedOrder(result.order);
+    setOrderItems(result.items || []);
+  } catch (e) {
+    tell(e.message);
+  }
+};
+
+const updateOrderStatus = async (order, status) => {
+  try {
+    await api('/store/orders/' + order.id + '/status', {
+      method: 'PATCH',
+      body: JSON.stringify({ order_status: status })
+    });
+    await loadOnlineOrders();
+    setSelectedOrder(null);
+    tell('Status pesanan berhasil diperbarui');
+  } catch (e) {
+    tell(e.message);
+  }
+};
 const openSaleDetail = async (sale) => {
   try {
     setSelectedSale(sale);
@@ -158,6 +196,14 @@ useEffect(()=>{
     loadBasics();
   }
 },[currentUser]);
+useEffect(() => {
+  if (
+    currentUser?.role === 'admin' &&
+    section === 'Pesanan Online'
+  ) {
+    loadOnlineOrders();
+  }
+}, [currentUser, section]);
   useEffect(()=>{
   if(
     currentUser?.role==='admin' &&
