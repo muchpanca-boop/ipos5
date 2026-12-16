@@ -438,7 +438,141 @@ return <div className="app"><header className="top"><div className="brand"><span
 <div className="page"><div className="pagehead"><div><h2>Pengaturan</h2><p>Konfigurasi aplikasi dan koneksi database</p></div></div><div className="panel settings"><div><Database/><b>PostgreSQL</b><span>Database aktif dan terhubung melalui API.</span></div><div><CheckCircle2/><b>API Status</b><span>Terhubung ke layanan POS.</span></div><div><Settings/><b>Profil Toko</b><span>Pengaturan profil dan pengguna disiapkan untuk pengembangan berikutnya.</span></div></div></div>
 )}
 </main></div>
-{notice&&<div className="toast">{notice}</div>}{modal&&<div className="overlay"><div className="modal"><div className="modalhead"><h3>{edit?'Ubah':'Tambah'} {configs[sub||'products']?.label}</h3><button onClick={()=>setModal(false)}>×</button></div><div className="formgrid">{configs[sub||'products']?.fields.map(([k,l,t])=><label>{l}<input type={t||'text'} value={form[k]??''} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}</div><div className="modalactions"><button className="secondary" onClick={()=>setModal(false)}>Batal</button><button className="primary" disabled={busy} onClick={save}><Save size={15}/> Simpan</button></div></div></div>}</div>}
+{notice&&<div className="toast">{notice}</div>}
+  
+{selectedOrder && (
+  <div className="overlay">
+    <div className="modal" style={{width:'min(900px,95vw)'}}>
+      <div className="modalhead">
+        <h3>Detail Pesanan {selectedOrder.order_no}</h3>
+        <button onClick={() => setSelectedOrder(null)}>×</button>
+      </div>
+
+      <div style={{
+        display:'grid',
+        gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',
+        gap:16,
+        marginBottom:20
+      }}>
+        <div>
+          <small>Nama Pelanggan</small>
+          <b style={{display:'block'}}>{selectedOrder.customer_name}</b>
+        </div>
+        <div>
+          <small>Nomor WhatsApp</small>
+          <b style={{display:'block'}}>{selectedOrder.customer_phone}</b>
+        </div>
+        <div>
+          <small>Tanggal Pesanan</small>
+          <b style={{display:'block'}}>
+            {new Date(selectedOrder.created_at).toLocaleString('id-ID')}
+          </b>
+        </div>
+        <div>
+          <small>Jenis Pengiriman</small>
+          <b style={{display:'block'}}>{selectedOrder.delivery_type}</b>
+        </div>
+        <div>
+          <small>Metode Pembayaran</small>
+          <b style={{display:'block'}}>{selectedOrder.payment_method}</b>
+        </div>
+        <div>
+          <small>Status Pembayaran</small>
+          <b style={{display:'block'}}>{selectedOrder.payment_status}</b>
+        </div>
+      </div>
+
+      {selectedOrder.delivery_type === 'Diantar' && (
+        <div style={{
+          padding:14,
+          background:'#f5f5f5',
+          borderRadius:10,
+          marginBottom:18
+        }}>
+          <b>Alamat Pengiriman</b>
+          <p>{selectedOrder.customer_address || '-'}</p>
+        </div>
+      )}
+
+      <h3>Barang yang Dipesan</h3>
+
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Nama Barang</th>
+              <th>Jumlah</th>
+              <th>Harga</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orderItems.map((item,i) => (
+              <tr key={item.id}>
+                <td>{i+1}</td>
+                <td>{item.product_name}</td>
+                <td>{item.qty}</td>
+                <td>{money(item.price)}</td>
+                <td>{money(item.line_total)}</td>
+              </tr>
+            ))}
+            {orderItems.length === 0 && (
+              <tr>
+                <td colSpan="5" className="empty">
+                  Tidak ada detail barang.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{
+        maxWidth:350,
+        marginLeft:'auto',
+        marginTop:20
+      }}>
+        <div className="totalrow">
+          <span>Subtotal</span>
+          <b>{money(selectedOrder.subtotal)}</b>
+        </div>
+        <div className="grand">
+          <span>Total Pembayaran</span>
+          <b>{money(selectedOrder.total)}</b>
+        </div>
+      </div>
+
+      <div style={{marginTop:22}}>
+        <label>
+          <b>Ubah Status Pesanan</b>
+          <select
+            value={selectedOrder.order_status}
+            onChange={e => updateOrderStatus(selectedOrder,e.target.value)}
+            style={{width:'100%',marginTop:8}}
+          >
+            <option value="Menunggu Konfirmasi">Menunggu Konfirmasi</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Siap Diambil">Siap Diambil</option>
+            <option value="Dalam Pengiriman">Dalam Pengiriman</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Ditolak">Ditolak</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="modalactions">
+        <button
+          className="secondary"
+          onClick={() => setSelectedOrder(null)}
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+{modal&&<div className="overlay"><div className="modal"><div className="modalhead"><h3>{edit?'Ubah':'Tambah'} {configs[sub||'products']?.label}</h3><button onClick={()=>setModal(false)}>×</button></div><div className="formgrid">{configs[sub||'products']?.fields.map(([k,l,t])=><label>{l}<input type={t||'text'} value={form[k]??''} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}</div><div className="modalactions"><button className="secondary" onClick={()=>setModal(false)}>Batal</button><button className="primary" disabled={busy} onClick={save}><Save size={15}/> Simpan</button></div></div></div>}</div>}
 
 function SaleHistory({
   rows,
