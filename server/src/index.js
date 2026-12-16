@@ -321,6 +321,54 @@ app.patch('/api/store/orders/:id/status', asyncRoute(async (req, res) => {
     });
   }
 
+// KONFIRMASI PEMBAYARAN PESANAN ONLINE
+app.patch('/api/store/orders/:id/payment', asyncRoute(async (req, res) => {
+  const { payment_status } = req.body;
+
+  if (!['Belum Dibayar', 'Dibayar'].includes(payment_status)) {
+    return res.status(400).json({
+      error: 'Status pembayaran tidak valid.'
+    });
+  }
+
+  const orderResult = await pool.query(
+    'SELECT * FROM store_orders WHERE id = $1',
+    [req.params.id]
+  );
+
+  if (!orderResult.rowCount) {
+    return res.status(404).json({
+      error: 'Pesanan tidak ditemukan.'
+    });
+  }
+
+  const order = orderResult.rows[0];
+
+  if (order.sale_id) {
+    return res.status(400).json({
+      error: 'Pesanan sudah menjadi transaksi penjualan.'
+    });
+  }
+
+  if (order.order_status === 'Ditolak') {
+    return res.status(400).json({
+      error: 'Pesanan yang ditolak tidak dapat dikonfirmasi pembayarannya.'
+    });
+  }
+
+  const result = await pool.query(`
+    UPDATE store_orders
+    SET payment_status = $1
+    WHERE id = $2
+    RETURNING *
+  `, [payment_status, req.params.id]);
+
+  res.json({
+    message: 'Status pembayaran berhasil diperbarui.',
+    order: result.rows[0]
+  });
+}));
+
   const result = await pool.query(`
     UPDATE store_orders
     SET order_status = $1
