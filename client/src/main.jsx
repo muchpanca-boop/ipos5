@@ -275,7 +275,7 @@ useEffect(() => {
   }
 },[currentUser,section,sub]);
 const key=useMemo(()=>({ 'Master Data':'products','Pembelian':'purchases','Penjualan':'sales','Persediaan':'stock','Akuntansi':'cash_entries','Laporan':'reports','Pengaturan':'settings'}[section]),[section]);
-const load=async()=>{try{let d=[];if(section==='Master Data')d=await api('/'+(sub||'products')+'?q='+encodeURIComponent(q));else if(section==='Persediaan')d=await api('/stock');else if(section==='Penjualan')d=await api('/sales');else if(section==='Pembelian')d=await api('/purchases');else if(section==='Akuntansi')d=await api('/cash_entries');else if(section==='Laporan')d=await api('/reports/summary');setData(d);}catch(e){tell(e.message)}};
+const load=async()=>{try{let d=[];if(section==='Master Data')d=await api('/'+(sub||'products')+'?q='+encodeURIComponent(q));else if(section==='Persediaan')d=await api(sub==='Kartu Stok'?'/ledger/stock':'/stock');else if(section==='Penjualan')d=await api('/sales');else if(section==='Pembelian')d=await api('/purchases');else if(section==='Akuntansi')d=await api('/cash_entries');else if(section==='Laporan')d=await api('/reports/summary');setData(d);}catch(e){tell(e.message)}};
 useEffect(()=>{if(section!=='Utama'&&section!=='Perakitan'&&section!=='Pengaturan')load();},[section,sub]);
 useEffect(() => {
   if (
@@ -447,7 +447,79 @@ return <div className="app"><header className="top"><div className="brand"><span
       </div>
     </div>
   </div>
-):section==='Pembelian'?<div className="page"><div className="pagehead"><div><h2>Pembelian Barang</h2><p>Catat penerimaan barang dari supplier dan tambah stok</p></div></div><div className="posgrid"><div className="panel"><div className="panelhead"><b>Pilih Barang</b><div className="search"><Search size={15}/><input placeholder="Cari barang" value={q} onChange={e=>setQ(e.target.value)}/></div></div><div className="productgrid">{products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).map(p=><button className="producttile" key={p.id} onClick={()=>setCart(cart.find(x=>x.product_id===p.id)?cart.map(x=>x.product_id===p.id?{...x,qty:x.qty+1}:x):[...cart,{product_id:p.id,name:p.name,qty:1,price:Number(p.purchase_price)}])}><span className="tileicon"><Package/></span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.purchase_price)}</strong></button>)}</div></div><div className="panel cartpanel"><div className="panelhead"><b>Detail Pembelian</b><button className="textbtn" onClick={()=>setCart([])}>Kosongkan</button></div><div className="cartrows">{cart.map(x=><div className="cartrow" key={x.product_id}><div><b>{x.name}</b><small>{money(x.price)}</small></div><input type="number" min="1" value={x.qty} onChange={e=>setCart(cart.map(y=>y.product_id===x.product_id?{...y,qty:Number(e.target.value)}:y))}/><b>{money(x.qty*x.price)}</b><button className="dangericon" onClick={()=>setCart(cart.filter(y=>y.product_id!==x.product_id))}><Trash2 size={15}/></button></div>)}</div><div className="checkout"><label>Supplier<select value={saleCustomer} onChange={e=>setSaleCustomer(e.target.value)}><option value="">Pilih supplier</option>{suppliers.map(s=><option value={s.id}>{s.name}</option>)}</select></label><label>Gudang<select value={warehouse} onChange={e=>setWarehouse(e.target.value)}>{warehouses.map(w=><option value={w.id}>{w.name}</option>)}</select></label><div className="grand"><span>Total Pembelian</span><b>{money(cart.reduce((a,x)=>a+x.qty*x.price,0))}</b></div><button className="primary full" disabled={!cart.length||busy} onClick={purchase}><Save size={17}/> Simpan Pembelian</button></div></div></div></div>:section==='Persediaan'?<div className="page"><PageHead title="Persediaan Barang" subtitle="Posisi stok per gudang" onRefresh={load}/><Table rows={data} cols={ [['sku','Kode'],['name','Nama Barang'],['warehouse','Gudang'],['qty','Stok'],['min_stock','Min. Stok'],['selling_price','Harga Jual']] }/></div>:section==='Akuntansi'?<Accounting api={api} money={money} tell={tell}/>:section==='Master Data'?<div className="page"><PageHead title={title} subtitle="Kelola data referensi toko" onRefresh={load} onAdd={()=>openForm()}/><div className="toolbar"><div className="search"><Search size={15}/><input placeholder="Cari data..." value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&load()}/></div><button className="secondary" onClick={load}><RefreshCw size={15}/> Cari</button><button className="primary" onClick={()=>openForm()}><Plus size={16}/> Tambah Data</button></div><Table rows={data} cols={configs[sub||'products']?.cols||configs.cash_entries.cols} onEdit={openForm} onDelete={async r=>{if(confirm('Hapus data ini?')){try{await api('/'+(sub||'products')+'/'+r.id,{method:'DELETE'});load();tell('Data dihapus')}catch(e){tell(e.message)}}}}/></div>:section==='Laporan'?<Reports data={data}/>:section==='Perakitan'?<div className="page"><div className="pagehead"><div><h2>Perakitan</h2><p>Modul perakitan produk disiapkan untuk tahap berikutnya.</p></div></div><div className="noticebox">Struktur modul tersedia. Alur BOM, pemakaian bahan baku, dan hasil produksi belum diaktifkan pada rilis awal.</div></div>:section==='Pengaturan' && sub==='Pengguna' ? (
+):section==='Pembelian'?<div className="page"><div className="pagehead"><div><h2>Pembelian Barang</h2><p>Catat penerimaan barang dari supplier dan tambah stok</p></div></div><div className="posgrid"><div className="panel"><div className="panelhead"><b>Pilih Barang</b><div className="search"><Search size={15}/><input placeholder="Cari barang" value={q} onChange={e=>setQ(e.target.value)}/></div></div><div className="productgrid">{products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).map(p=><button className="producttile" key={p.id} onClick={()=>setCart(cart.find(x=>x.product_id===p.id)?cart.map(x=>x.product_id===p.id?{...x,qty:x.qty+1}:x):[...cart,{product_id:p.id,name:p.name,qty:1,price:Number(p.purchase_price)}])}><span className="tileicon"><Package/></span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.purchase_price)}</strong></button>)}</div></div><div className="panel cartpanel"><div className="panelhead"><b>Detail Pembelian</b><button className="textbtn" onClick={()=>setCart([])}>Kosongkan</button></div><div className="cartrows">{cart.map(x=><div className="cartrow" key={x.product_id}><div><b>{x.name}</b><small>{money(x.price)}</small></div><input type="number" min="1" value={x.qty} onChange={e=>setCart(cart.map(y=>y.product_id===x.product_id?{...y,qty:Number(e.target.value)}:y))}/><b>{money(x.qty*x.price)}</b><button className="dangericon" onClick={()=>setCart(cart.filter(y=>y.product_id!==x.product_id))}><Trash2 size={15}/></button></div>)}</div><div className="checkout"><label>Supplier<select value={saleCustomer} onChange={e=>setSaleCustomer(e.target.value)}><option value="">Pilih supplier</option>{suppliers.map(s=><option value={s.id}>{s.name}</option>)}</select></label><label>Gudang<select value={warehouse} onChange={e=>setWarehouse(e.target.value)}>{warehouses.map(w=><option value={w.id}>{w.name}</option>)}</select></label><div className="grand"><span>Total Pembelian</span><b>{money(cart.reduce((a,x)=>a+x.qty*x.price,0))}</b></div><button className="primary full" disabled={!cart.length||busy} onClick={purchase}><Save size={17}/> Simpan Pembelian</button></div></div></div></div>
+:section==='Persediaan'&&sub==='Kartu Stok'?(
+  <div className="page">
+    <PageHead
+      title="Kartu Stok"
+      subtitle="Riwayat barang masuk dan keluar"
+      onRefresh={load}
+    />
+    <div className="panel" style={{padding:18}}>
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Tanggal</th>
+              <th>Nama Barang</th>
+              <th>Gudang</th>
+              <th>Jenis Pergerakan</th>
+              <th>No. Referensi</th>
+              <th>Jumlah</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((m,i)=>(
+              <tr key={m.id}>
+                <td>{i+1}</td>
+                <td>
+                  {m.created_at
+                    ? new Date(m.created_at).toLocaleString('id-ID')
+                    : '-'}
+                </td>
+                <td><b>{m.product || '-'}</b></td>
+                <td>{m.warehouse || '-'}</td>
+                <td>{m.movement_type || '-'}</td>
+                <td>{m.reference_no || '-'}</td>
+                <td>{m.qty}</td>
+                <td>{m.note || '-'}</td>
+              </tr>
+            ))}
+            {data.length===0&&(
+              <tr>
+                <td colSpan="8" className="empty">
+                  Belum ada riwayat pergerakan stok.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+):section==='Persediaan'?(
+  <div className="page">
+    <PageHead
+      title="Persediaan Barang"
+      subtitle="Posisi stok per gudang"
+      onRefresh={load}
+    />
+    <Table
+      rows={data}
+      cols={[
+        ['sku','Kode'],
+        ['name','Nama Barang'],
+        ['warehouse','Gudang'],
+        ['qty','Stok'],
+        ['min_stock','Min. Stok'],
+        ['selling_price','Harga Jual']
+      ]}
+    />
+  </div>
+):section==='Akuntansi'?
+<Accounting api={api} money={money} tell={tell}/>:section==='Master Data'?<div className="page"><PageHead title={title} subtitle="Kelola data referensi toko" onRefresh={load} onAdd={()=>openForm()}/><div className="toolbar"><div className="search"><Search size={15}/><input placeholder="Cari data..." value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&load()}/></div><button className="secondary" onClick={load}><RefreshCw size={15}/> Cari</button><button className="primary" onClick={()=>openForm()}><Plus size={16}/> Tambah Data</button></div><Table rows={data} cols={configs[sub||'products']?.cols||configs.cash_entries.cols} onEdit={openForm} onDelete={async r=>{if(confirm('Hapus data ini?')){try{await api('/'+(sub||'products')+'/'+r.id,{method:'DELETE'});load();tell('Data dihapus')}catch(e){tell(e.message)}}}}/></div>:section==='Laporan'?<Reports data={data}/>:section==='Perakitan'?<div className="page"><div className="pagehead"><div><h2>Perakitan</h2><p>Modul perakitan produk disiapkan untuk tahap berikutnya.</p></div></div><div className="noticebox">Struktur modul tersedia. Alur BOM, pemakaian bahan baku, dan hasil produksi belum diaktifkan pada rilis awal.</div></div>:section==='Pengaturan' && sub==='Pengguna' ? (
   <div className="page">
     <div className="pagehead">
       <div>
