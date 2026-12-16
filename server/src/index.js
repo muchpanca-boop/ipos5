@@ -262,6 +262,84 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// =====================================
+// PESANAN ONLINE - KHUSUS ADMIN
+// =====================================
+
+// Daftar semua pesanan pelanggan
+app.get('/api/store/orders', asyncRoute(async (req, res) => {
+  const result = await pool.query(`
+    SELECT *
+    FROM store_orders
+    ORDER BY created_at DESC, id DESC
+    LIMIT 500
+  `);
+
+  res.json(result.rows);
+}));
+
+// Detail pesanan dan barang yang dibeli
+app.get('/api/store/orders/:id', asyncRoute(async (req, res) => {
+  const orderResult = await pool.query(
+    'SELECT * FROM store_orders WHERE id = $1',
+    [req.params.id]
+  );
+
+  if (!orderResult.rowCount) {
+    return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+  }
+
+  const itemsResult = await pool.query(`
+    SELECT *
+    FROM store_order_items
+    WHERE order_id = $1
+    ORDER BY id ASC
+  `, [req.params.id]);
+
+  res.json({
+    order: orderResult.rows[0],
+    items: itemsResult.rows
+  });
+}));
+
+// Ubah status pesanan
+app.patch('/api/store/orders/:id/status', asyncRoute(async (req, res) => {
+  const allowedStatuses = [
+    'Menunggu Konfirmasi',
+    'Diproses',
+    'Siap Diambil',
+    'Dalam Pengiriman',
+    'Selesai',
+    'Ditolak'
+  ];
+
+  const { order_status } = req.body;
+
+  if (!allowedStatuses.includes(order_status)) {
+    return res.status(400).json({
+      error: 'Status pesanan tidak valid.'
+    });
+  }
+
+  const result = await pool.query(`
+    UPDATE store_orders
+    SET order_status = $1
+    WHERE id = $2
+    RETURNING *
+  `, [order_status, req.params.id]);
+
+  if (!result.rowCount) {
+    return res.status(404).json({
+      error: 'Pesanan tidak ditemukan.'
+    });
+  }
+
+  res.json({
+    message: 'Status pesanan berhasil diperbarui.',
+    order: result.rows[0]
+  });
+}));
+
 registerAccountingRoutes(app, pool, asyncRoute);
 registerTransactionRoutes(app, pool, asyncRoute);
 registerCashRoutes(app, pool, asyncRoute);
