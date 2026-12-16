@@ -692,11 +692,9 @@ return <div className="app"><header className="top"><div className="brand"><span
       </div>
     </div>
   </div>
-) : (
-
-{section==='Pengaturan'&&sub==='Profil Toko'?(
+) : section==='Pengaturan' && sub==='Profil Toko' ? (
   <StoreProfile api={api} tell={tell}/>
-):section==='Pengaturan'?(
+) : section==='Pengaturan' ? (
   <div className="page">
     <div className="pagehead">
       <div>
@@ -722,12 +720,9 @@ return <div className="app"><header className="top"><div className="brand"><span
       </div>
     </div>
   </div>
-):null}
+) : null}
 </main></div>
 {notice&&<div className="toast">{notice}</div>}
-</>
-</>
-</>
 
   
 {selectedOrder && (
