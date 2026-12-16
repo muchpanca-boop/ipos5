@@ -23,6 +23,87 @@ const api=async(path,opts={})=>{
 const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n||0));
 const nav=[['Utama',Home],['Master Data',Package],['Pembelian',ShoppingBag],['Penjualan',ShoppingCart],['Pesanan Online',ClipboardList],['Perakitan',Wrench],['Persediaan',Boxes],['Akuntansi',Calculator],['Laporan',ChartNoAxesCombined],['Pengaturan',Settings]];
 const configs={products:{label:'Data Item',cols:[['sku','Kode Item'],['barcode','Barcode'],['name','Nama Item'],['purchase_price','Harga Beli'],['selling_price','Harga Jual'],['min_stock','Min. Stok']],fields:[['sku','Kode Item'],['barcode','Barcode'],['name','Nama Item'],['purchase_price','Harga Beli','number'],['selling_price','Harga Jual','number'],['min_stock','Stok Minimum','number']]},categories:{label:'Kategori',cols:[['name','Nama Kategori']],fields:[['name','Nama Kategori']]},units:{label:'Satuan',cols:[['name','Nama Satuan'],['abbreviation','Singkatan']],fields:[['name','Nama Satuan'],['abbreviation','Singkatan']]},suppliers:{label:'Supplier',cols:[['name','Nama Supplier'],['phone','Telepon'],['address','Alamat']],fields:[['name','Nama Supplier'],['phone','Telepon'],['address','Alamat']]},customers:{label:'Pelanggan',cols:[['name','Nama Pelanggan'],['phone','Telepon'],['address','Alamat']],fields:[['name','Nama Pelanggan'],['phone','Telepon'],['address','Alamat']]},warehouses:{label:'Dept/Gudang',cols:[['name','Nama Gudang']],fields:[['name','Nama Gudang']]},cash_entries:{label:'Kas & Bank',cols:[['entry_type','Jenis'],['category','Kategori'],['description','Keterangan'],['amount','Jumlah']],fields:[['entry_type','Jenis (Masuk/Keluar)'],['category','Kategori'],['description','Keterangan'],['amount','Jumlah','number']]}};
+
+function StoreProfile({api,tell}){
+  const [form,setForm]=useState({
+    store_name:'',
+    address:'',
+    phone:'',
+    email:''
+  });
+  const [loading,setLoading]=useState(false);
+
+  useEffect(()=>{
+    api('/store-profile')
+      .then(data=>setForm({
+        store_name:data.store_name||'',
+        address:data.address||'',
+        phone:data.phone||'',
+        email:data.email||''
+      }))
+      .catch(e=>tell(e.message));
+  },[]);
+
+  const save=async()=>{
+    try{
+      setLoading(true);
+      await api('/store-profile',{
+        method:'PUT',
+        body:JSON.stringify(form)
+      });
+      tell('Profil toko berhasil disimpan');
+    }catch(e){
+      tell(e.message);
+    }finally{
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="page">
+      <PageHead
+        title="Profil Toko"
+        subtitle="Atur informasi identitas toko"
+      />
+      <div className="panel" style={{padding:20,maxWidth:700}}>
+        <h3>Informasi Toko</h3>
+
+        <label>Nama Toko</label>
+        <input
+          value={form.store_name}
+          onChange={e=>setForm({...form,store_name:e.target.value})}
+          placeholder="Masukkan nama toko"
+        />
+
+        <label>Alamat Toko</label>
+        <textarea
+          value={form.address}
+          onChange={e=>setForm({...form,address:e.target.value})}
+          placeholder="Masukkan alamat toko"
+        />
+
+        <label>Nomor Telepon</label>
+        <input
+          value={form.phone}
+          onChange={e=>setForm({...form,phone:e.target.value})}
+          placeholder="Masukkan nomor telepon"
+        />
+
+        <label>Email Toko</label>
+        <input
+          value={form.email}
+          onChange={e=>setForm({...form,email:e.target.value})}
+          placeholder="Masukkan email toko"
+        />
+
+        <button className="primary" onClick={save} disabled={loading}>
+          {loading?'Menyimpan...':'Simpan Profil Toko'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function App(){
 const [currentUser,setCurrentUser]=useState(null);
 const [authChecked,setAuthChecked]=useState(false);
