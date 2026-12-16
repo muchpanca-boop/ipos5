@@ -304,14 +304,15 @@ app.get('/api/store/orders/:id', asyncRoute(async (req, res) => {
 
 // Ubah status pesanan
 app.patch('/api/store/orders/:id/status', asyncRoute(async (req, res) => {
-  const allowedStatuses = [
-    'Menunggu Konfirmasi',
-    'Diproses',
-    'Siap Diambil',
-    'Dalam Pengiriman',
-    'Selesai',
-    'Ditolak'
-  ];
+  
+const allowedStatuses = [
+  'Menunggu Konfirmasi',
+  'Diproses',
+  'Siap Diambil',
+  'Dalam Pengiriman',
+  'Ditolak'
+];
+
 
   const { order_status } = req.body;
 
