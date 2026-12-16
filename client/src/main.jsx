@@ -241,7 +241,97 @@ return <div className="app"><header className="top"><div className="brand"><span
 <nav className="tabs">{nav.map(([n,I])=><button key={n} className={section===n?'active':''} onClick={()=>selectSection(n)}><I size={16}/>{n}</button>)}</nav>
 <div className="ribbon">{(section==='Master Data'?[['Item Baru',Package,()=>openForm()],['Datasheet',FileText,load],['Supplier',Truck,()=>{setSub('suppliers')}],['Pelanggan',Users,()=>setSub('customers')],['Kategori',Boxes,()=>setSub('categories')],['Satuan',Barcode,()=>setSub('units')],['Gudang',Database,()=>setSub('warehouses')]]:section==='Penjualan'?[['Transaksi Baru',ShoppingCart,()=>setCart([])],['Pelanggan',Users,()=>setSaleCustomer('')],['Cetak Struk',Printer,()=>window.print()]]:section==='Pembelian'?[['Pembelian Baru',ShoppingBag,()=>setCart([])],['Supplier',Truck,()=>setSection('Master Data')]]:section==='Persediaan'?[['Kartu Stok',FileText,load],['Refresh Stok',RefreshCw,load]]:section==='Laporan'?[['Refresh Laporan',RefreshCw,load],['Cetak',Printer,()=>window.print()]]:section==='Akuntansi'?[['Kas Masuk/Keluar',Wallet,()=>openForm()]]:[['Menu Utama',Home,()=>selectSection('Utama')],['Data Item',Package,()=>selectSection('Master Data')]]).map(([n,I,fn])=><button className="ribbonitem" key={n} onClick={fn}><I size={21}/><span>{n}</span></button>)}</div>
 <div className="workspace"><aside className="leftnav"><div className="lefttitle">{section}</div>{(section==='Master Data'?Object.keys(configs).filter(k=>k!=='cash_entries'):section==='Penjualan'?['Kasir','Riwayat Transaksi']:section==='Pembelian'?['Penerimaan Barang','Riwayat Pembelian']:section==='Persediaan'?['Stok Barang','Kartu Stok']:section==='Akuntansi'?['Kas & Bank']:section==='Laporan'?['Ringkasan','Stok Minimum']:section==='Pengaturan'?['Profil Toko','Pengguna','Database']:['Dashboard','Aktivitas Terbaru']).map(k=><button key={k} className={(sub===k||sub===k.toLowerCase())?'sel':''} onClick={()=>{if(section==='Master Data')setSub(k);else if(section==='Penjualan')setSub(k);else if(section==='Persediaan')setSub(k);else setSub(section==='Akuntansi'?'cash_entries':k)}}>{configs[k]?.label||k}</button>)}</aside>
-<main className="main">{section==='Utama'?<Dashboard summary={summary} products={products} onGo={selectSection}/>:section==='Penjualan'&&sub==='Riwayat Transaksi'?<SaleHistory
+<main className="main">{section==='Utama'?<Dashboard summary={summary} products={products} onGo={selectSection}/>:section==='Pesanan Online' ? (
+  <div className="page">
+    <div className="pagehead">
+      <div>
+        <h2>Pesanan Online</h2>
+        <p>Kelola pesanan yang dibuat melalui halaman pelanggan</p>
+      </div>
+      <button className="secondary" onClick={loadOnlineOrders}>
+        <RefreshCw size={15}/> Refresh
+      </button>
+    </div>
+
+    <div className="stats">
+      <Stat
+        icon={ClipboardList}
+        label="Total Pesanan"
+        value={onlineOrders.length}
+      />
+      <Stat
+        icon={AlertTriangle}
+        label="Menunggu Konfirmasi"
+        value={onlineOrders.filter(o => o.order_status === 'Menunggu Konfirmasi').length}
+      />
+      <Stat
+        icon={CheckCircle2}
+        label="Pesanan Selesai"
+        value={onlineOrders.filter(o => o.order_status === 'Selesai').length}
+      />
+    </div>
+
+    <div className="panel" style={{padding:18}}>
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>No. Pesanan</th>
+              <th>Pelanggan</th>
+              <th>WhatsApp</th>
+              <th>Tanggal</th>
+              <th>Pengiriman</th>
+              <th>Total</th>
+              <th>Pembayaran</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {onlineOrders.map((o,i) => (
+              <tr key={o.id}>
+                <td>{i+1}</td>
+                <td><b>{o.order_no}</b></td>
+                <td>{o.customer_name}</td>
+                <td>{o.customer_phone}</td>
+                <td>{o.created_at ? new Date(o.created_at).toLocaleString('id-ID') : '-'}</td>
+                <td>{o.delivery_type}</td>
+                <td><b>{money(o.total)}</b></td>
+                <td>{o.payment_method}</td>
+                <td>{o.order_status}</td>
+                <td>
+                  <button
+                    className="secondary"
+                    onClick={() => openOrderDetail(o)}
+                  >
+                    Detail
+                  </button>
+                </td>
+              </tr>
+            ))}
+
+            {!orderLoading && onlineOrders.length === 0 && (
+              <tr>
+                <td colSpan="10" className="empty">
+                  Belum ada pesanan pelanggan.
+                </td>
+              </tr>
+            )}
+
+            {orderLoading && (
+              <tr>
+                <td colSpan="10" className="empty">
+                  Memuat pesanan...
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+) :section==='Penjualan'&&sub==='Riwayat Transaksi'?<SaleHistory
   rows={saleHistory}
   loading={historyLoading}
   search={historySearch}
